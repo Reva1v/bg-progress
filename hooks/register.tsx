@@ -5,7 +5,7 @@ import type { Job, LogTarget } from '../types'
 import {
   bar, CATEGORY, categoryOf, clip, doneSummary, estimatePct, exitCodeOf, fitFirst, fmtDuration, fmtEta, fmtRate, groupByProject, lastLines, lastSegment,
   logLines, logPathFromCommand, logPathFromPwsh, median, outputSig, projectOf, pushDuration, pushSample, rateEta, runKeyOf, stalledMinutes,
-  summarizeJobs, summaryLine, trackChange,
+  agentModelOf, summarizeJobs, summaryLine, trackChange,
 } from './progress'
 import { analyze } from './analyze'
 
@@ -44,6 +44,8 @@ const sizeSeen = new Map<string, number>()
 let watchReadAt = 0
 const SEARCH_EVERY_MS = 20_000
 const WATCH_EVERY_MS = 10_000
+/** Модель и effort агента из вызова Agent: описание задачи → «opus-5.5-medium». */
+const agentModels = new Map<string, string>()
 /** Последние действия субагентов: id агента → строки «Инструмент: что». */
 const agentActs = new Map<string, string[]>()
 /** Когда агент в последний раз что-то делал: id → время; от него считается «завис». */
@@ -275,7 +277,7 @@ async function poll($: EngineInterface) {
         if (a.status !== 'running' && a.status !== 'pending' && a.status !== 'waiting') continue
         live.add(a.id)
         if (!next.some((j) => j.id === a.id)) {
-          next.push({ id: a.id, kind: 'agent', label: a.name ?? a.description ?? a.type, startedAt: now, samples: [], project: lastSegment(cwd) || cwd })
+          next.push({ id: a.id, kind: 'agent', label: a.name ?? a.description ?? a.type, model: agentModels.get(a.description) ?? agentModelOf(a.type), startedAt: now, samples: [], project: lastSegment(cwd) || cwd })
         }
       }
       for (const j of next) if (j.kind === 'agent' && j.doneAt === undefined && !live.has(j.id)) j.doneAt = now
@@ -327,6 +329,13 @@ export const register: Register = (on) => {
   })
 
   on('tool.call', async ($, e, next) => {
+    // Запуск агента: модель и effort из вызова — по описанию, пока агент не появился в списке.
+    if (e.tool === 'Agent' && !e.agentId) {
+      const input = ('input' in e && e.input && typeof e.input === 'object' ? e.input : e) as Record<string, unknown>
+      const desc = typeof input.description === 'string' ? input.description : ''
+      const label = agentModelOf(String(input.subagent_type ?? ''), input.model as string | undefined, input.effort as string | undefined)
+      if (desc && label) agentModels.set(desc, label)
+    }
     if (e.agentId) {
       const input = ('input' in e && e.input && typeof e.input === 'object' ? e.input : e) as Record<string, unknown>
       const list = agentActs.get(e.agentId) ?? []
@@ -470,11 +479,12 @@ export const register: Register = (on) => {
         </Box>
       ) : null
       if (pctValue === undefined) {
-        const info = clip([`идёт ${elapsed}`, stallText, j.url ? `готов: ${j.url}` : '', (j.errors ?? 0) > 0 ? `ошибок ${j.errors}` : ''].filter(Boolean).join(' · '), inner - cat.tag.length - 3)
+        const modelW = j.model ? j.model.length + 1 : 0
+        const info = clip([`идёт ${elapsed}`, stallText, j.url ? `готов: ${j.url}` : '', (j.errors ?? 0) > 0 ? `ошибок ${j.errors}` : ''].filter(Boolean).join(' · '), inner - cat.tag.length - modelW - 3)
         return (
           <Box key={j.id} flexDirection="column" borderStyle="round" borderColor={accent} paddingX={1}>
             {head}
-            <Text><Text color={accent}>{cat.tag}</Text><Text dimColor> · {info}</Text></Text>
+            <Text><Text color={accent}>{cat.tag}</Text>{j.model ? <Text color={accent} dimColor> {j.model}</Text> : null}<Text dimColor> · {info}</Text></Text>
             {(j.phase || j.status) && <Text color={j.url ? 'green' : undefined} dimColor={!j.url}>{clip(j.phase ?? j.status ?? '', inner)}</Text>}
             {actions}
             {isOpen && <Lines lines={j.lines} max={detailRows} width={inner} />}

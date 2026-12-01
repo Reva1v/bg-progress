@@ -23,6 +23,7 @@ export type Job = {
   runKey?: string
   typicalS?: number
   project?: string
+  model?: string
   category?: 'test' | 'build' | 'git' | 'dev' | 'deploy' | 'net' | 'script'
 }
 

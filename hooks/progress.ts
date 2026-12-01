@@ -306,3 +306,14 @@ export function logLines(text: string, truncatedHead: boolean, maxLines = 2000):
 export function fitFirst(candidates: string[], room: number): string {
   return candidates.find((c) => c.length <= room) ?? ''
 }
+
+/**
+ * Подпись модели агента: тип вида `opus-5.5-medium` уже несёт модель и effort; иначе
+ * переопределения из вызова (`opus` + `high` → `opus-high`); обычный тип без них — undefined.
+ */
+export function agentModelOf(type: string, model?: string, effort?: string): string | undefined {
+  if (/^[a-z]+-\d+(\.\d+)?-(low|medium|high|xhigh|max)$/i.test(type) && !model && !effort) return type
+  const parts = [model, effort].filter((x): x is string => typeof x === 'string' && x.length > 0)
+  if (parts.length) return parts.join('-')
+  return undefined
+}

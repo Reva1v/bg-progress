@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import {
-  doneSummary, estimatePct, fitFirst, groupByProject, lastSegment, logLines, median, outputSig, plural, projectOf, pushDuration,
+  agentModelOf, doneSummary, estimatePct, fitFirst, groupByProject, lastSegment, logLines, median, outputSig, plural, projectOf, pushDuration,
   stalledMinutes, summarizeJobs, summaryLine, trackChange,
 } from './progress'
 
@@ -114,4 +114,14 @@ test('журнал: без ANSI и кареток, обрезанное нача
   expect(logLines('a\nb\nc\nd', false, 2)).toEqual(['c', 'd'])
   expect(logLines('', false)).toEqual([])
   expect(logLines('x\n\n\n', false)).toEqual(['x'])
+})
+
+test('подпись модели агента', () => {
+  expect(agentModelOf('opus-5.5-medium')).toBe('opus-5.5-medium')
+  expect(agentModelOf('fable-5.2-medium')).toBe('fable-5.2-medium')
+  expect(agentModelOf('general-purpose', 'opus', 'medium')).toBe('opus-medium')
+  expect(agentModelOf('general-purpose', 'sonnet')).toBe('sonnet')
+  expect(agentModelOf('general-purpose')).toBeUndefined()
+  expect(agentModelOf('Explore', undefined, 'high')).toBe('high')
+  expect(agentModelOf('opus-5.5-medium', 'haiku')).toBe('haiku')
 })
