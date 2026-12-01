@@ -1,0 +1,6 @@
+{
+  "name": "bg-progress",
+  "description": "bg-progress: a Claude Code pane with progress bars, rate and ETA for background commands and subagents.",
+  "owner": { "name": "bg-progress contributors" },
+  "plugins": [{ "name": "bg-progress", "source": "./", "author": { "name": "bg-progress contributors" } }]
+}

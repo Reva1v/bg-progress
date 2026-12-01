@@ -1,0 +1,1 @@
+{ "name": "bg-progress", "version": "0.1.0", "description": "Progress bars above the prompt for background shell commands and agents: parses the latest [N/M] or NN% from their output or redirected log, shows percent, rate and ETA.", "author": { "name": "bg-progress contributors" }, "license": "MIT", "types": "./types/index.d.ts" }
