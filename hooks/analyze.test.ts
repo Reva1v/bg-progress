@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { analyze } from './analyze'
-import { categoryOf, lastLines, logPathFromPwsh, median, runKeyOf } from './progress'
+import { categoryOf, lastLines, logPathFromCommand, logPathFromPwsh, median, runKeyOf } from './progress'
 
 test('cargo test: прогресс по строкам test … ok после running N tests', () => {
   const a = analyze('   Compiling foo v0.1.0\nrunning 4 tests\ntest a ... ok\ntest b ... FAILED\ntest c ... ignored\n')
@@ -77,7 +77,15 @@ test('тип команды', () => {
 test('ключ команды для памяти длительностей', () => {
   expect(runKeyOf('cd /d/x && FOO=1 cargo test --workspace > /c/Temp/a.log 2>&1', 'D:/X')).toBe('d:/x::cargo test --workspace')
   expect(runKeyOf('npx vitest run', 'D:/X')).toBe('d:/x::npx vitest run')
-  expect(runKeyOf('npx tsx a.ts 21 --dry-run | tail -5', 'D:/X')).toBe('d:/x::npx tsx a.ts --dry-run')
+  expect(runKeyOf('npx tsx a.ts 21 --dry-run | tail -5', 'D:/X')).toBe('d:/x::npx tsx a.ts 21 --dry-run')
+  expect(runKeyOf('npx tsx p.ts --top 50 > x.log', 'D:/X')).not.toBe(runKeyOf('npx tsx p.ts 21 > x.log', 'D:/X'))
+})
+
+test('лог через переменную той же команды', () => {
+  expect(logPathFromCommand('cd /d/p && S=/c/tmp/sp; npx tsx a.ts > $S/top.log 2>&1')).toBe('/c/tmp/sp/top.log')
+  expect(logPathFromCommand('L="/c/a b"; cmd > "${L}/x.log"')).toBe('/c/a b/x.log')
+  expect(logPathFromCommand('cmd > $UNKNOWN/x.log')).toBeUndefined()
+  expect(logPathFromCommand('cmd > /c/plain.log')).toBe('/c/plain.log')
 })
 
 test('медиана', () => {

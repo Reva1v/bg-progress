@@ -29,7 +29,25 @@ export function logPathFromCommand(command: string): string | undefined {
     const p = x[2] ?? x[3] ?? x[4]
     if (p && p !== '/dev/null' && !/^&\d$/.test(p)) last = p
   }
-  return last
+  return last === undefined ? undefined : expandVars(last, command)
+}
+
+/**
+ * Подставляет в путь переменные, заданные в той же команде (`S=/tmp/x; … > $S/a.log`).
+ * Неизвестная переменная — путь не годится: вернётся undefined.
+ */
+export function expandVars(path: string, command: string): string | undefined {
+  const vars = new Map<string, string>()
+  for (const x of command.matchAll(/(?:^|[\s;&|(])(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=("([^"]*)"|'([^']*)'|([^\s;&|]*))/g)) {
+    vars.set(x[1] as string, x[3] ?? x[4] ?? x[5] ?? '')
+  }
+  let unknown = false
+  const out = path.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (_m, a: string | undefined, b: string | undefined) => {
+    const v = vars.get((a ?? b) as string)
+    if (v === undefined) { unknown = true; return '' }
+    return v
+  })
+  return unknown ? undefined : out
 }
 
 /** Код выхода, который harness дописывает в конец вывода фоновой команды. */
@@ -149,7 +167,8 @@ export function runKeyOf(command: string, cwd: string): string {
   c = c.replace(/^(cd\s+("[^"]+"|'[^']+'|\S+)\s*(&&|;)\s*)+/, '')
   c = c.replace(/^((export\s+)?[A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'[^']*'|\S*)\s+)+/, '')
   c = c.split(/\s(?:\d?>>?|&>|\*>|\|)\s?/)[0] ?? c
-  const words = c.split(/\s+/).filter((w) => w && !/[\/]Temp[\/]|scratchpad|^\d+$/i.test(w)).slice(0, 4)
+  // Аргументы и числа значимы: `prewarm.ts 21` и `prewarm.ts --top 50` — разные запуски.
+  const words = c.split(/\s+/).filter((w) => w && !/[\\/]Temp[\\/]|scratchpad/i.test(w)).slice(0, 6)
   return `${cwd.toLowerCase()}::${words.join(' ')}`
 }
 
